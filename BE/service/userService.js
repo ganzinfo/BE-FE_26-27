@@ -3,6 +3,7 @@ import bcrypt from 'bcrypt';
 import validator from 'validator';
 import * as userRepository from '../repository/userRepository.js';
 import * as adminRepository from '../repository/adminRepository.js';
+import { verboseLog } from '../utils/logger.js';
 
 // Alapértelmezett token érvényességi idő percben megadva (pl. 15 perc)
 export const TOKEN_EXPIRATION_MINUTES = Number(process.env.TOKEN_EXPIRATION_MINUTES) || 20;
@@ -73,7 +74,7 @@ export async function getUserById(id) {
  * és az utolsó tokent a lejárati idejével együtt elmenti az adott rekordba.
  */
 export async function login(identifier, password, expirationMinutes = TOKEN_EXPIRATION_MINUTES) {
-  console.log(`[SERVICE] login -> Bejelentkezési folyamat indítása: azonosító="${identifier}"`);
+  verboseLog(`[SERVICE] login -> Bejelentkezési folyamat indítása: azonosító="${identifier}"`);
   if (!identifier || !password) {
     const error = new Error('Az azonosító (email vagy felhasználónév) és jelszó megadása kötelező.');
     error.statusCode = 400;
@@ -82,28 +83,28 @@ export async function login(identifier, password, expirationMinutes = TOKEN_EXPI
 
   const trimmedIdentifier = String(identifier).trim();
   const isEmail = validator.isEmail(trimmedIdentifier);
-  console.log(`[SERVICE] login -> Azonosító típusának ellenőrzése: "${trimmedIdentifier}" -> ${isEmail ? 'EMAIL cím (keresés a Users táblában)' : 'NEM email / felhasználónév (keresés az Admins táblában)'}`);
+  verboseLog(`[SERVICE] login -> Azonosító típusának ellenőrzése: "${trimmedIdentifier}" -> ${isEmail ? 'EMAIL cím (keresés a Users táblában)' : 'NEM email / felhasználónév (keresés az Admins táblában)'}`);
 
   let account = null;
   let isAdmin = false;
 
   if (isEmail) {
-    console.log(`[SERVICE] login -> userRepository.findByCredentials hívása email="${trimmedIdentifier}" címre...`);
+    verboseLog(`[SERVICE] login -> userRepository.findByCredentials hívása email="${trimmedIdentifier}" címre...`);
     account = await userRepository.findByCredentials(trimmedIdentifier, password);
     // A feladat szerint a users táblában marad az admin flag, de nem használjuk
     isAdmin = false;
     if (!account) {
-      console.log(`[SERVICE] login -> Sikertelen hitelesítés a Users táblában: hibás email vagy jelszó`);
+      verboseLog(`[SERVICE] login -> Sikertelen hitelesítés a Users táblában: hibás email vagy jelszó`);
       const error = new Error('Hibás email cím vagy jelszó.');
       error.statusCode = 401;
       throw error;
     }
   } else {
-    console.log(`[SERVICE] login -> adminRepository.findByCredentials hívása username="${trimmedIdentifier}" névre...`);
+    verboseLog(`[SERVICE] login -> adminRepository.findByCredentials hívása username="${trimmedIdentifier}" névre...`);
     account = await adminRepository.findByCredentials(trimmedIdentifier, password);
     isAdmin = true;
     if (!account) {
-      console.log(`[SERVICE] login -> Sikertelen hitelesítés az Admins táblában: hibás felhasználónév vagy jelszó`);
+      verboseLog(`[SERVICE] login -> Sikertelen hitelesítés az Admins táblában: hibás felhasználónév vagy jelszó`);
       const error = new Error('Hibás felhasználónév vagy jelszó.');
       error.statusCode = 401;
       throw error;
@@ -125,7 +126,7 @@ export async function login(identifier, password, expirationMinutes = TOKEN_EXPI
   account.token = token;
   account.tokenExpiresAt = tokenExpiresAt;
   await account.save();
-  console.log(`[SERVICE] login -> Új token elmentve az adatbázisba (${isAdmin ? 'Admin' : 'User'}): "${token}", lejár: ${tokenExpiresAt} (${validityMinutes} perc)`);
+  verboseLog(`[SERVICE] login -> Új token elmentve az adatbázisba (${isAdmin ? 'Admin' : 'User'}): "${token}", lejár: ${tokenExpiresAt} (${validityMinutes} perc)`);
 
   // In-memory gyorsítótár frissítése
   activeTokens.set(token, {
@@ -136,7 +137,7 @@ export async function login(identifier, password, expirationMinutes = TOKEN_EXPI
     role: isAdmin ? 'admin' : 'user',
     tokenExpiresAt,
   });
-  console.log(`[SERVICE] login -> In-memory gyorsítótár (activeTokens) frissítve`);
+  verboseLog(`[SERVICE] login -> In-memory gyorsítótár (activeTokens) frissítve`);
 
   return {
     message: 'Sikeres bejelentkezés!',
@@ -157,9 +158,9 @@ export async function login(identifier, password, expirationMinutes = TOKEN_EXPI
  * Visszaadja a felhasználó/admin adatait, vagy null-t, ha a token érvénytelen vagy lejárt.
  */
 export async function verifyToken(token) {
-  console.log(`[SERVICE] verifyToken -> Token vizsgálatának kezdete: "${token || '(üres)'}"`);
+  verboseLog(`[SERVICE] verifyToken -> Token vizsgálatának kezdete: "${token || '(üres)'}"`);
   if (!token) {
-    console.log(`[SERVICE] verifyToken -> Nincs megadva token! null értékkel térünk vissza`);
+    verboseLog(`[SERVICE] verifyToken -> Nincs megadva token! null értékkel térünk vissza`);
     return null;
   }
 
@@ -167,21 +168,21 @@ export async function verifyToken(token) {
 
   // 1. Ellenőrzés az in-memory memóriatárból
   if (activeTokens.has(token)) {
-    console.log(`[SERVICE] verifyToken -> [1. LÉPÉS] Token megtalálva az in-memory gyorsítótárban`);
+    verboseLog(`[SERVICE] verifyToken -> [1. LÉPÉS] Token megtalálva az in-memory gyorsítótárban`);
     const session = activeTokens.get(token);
     const expiresDate = parseLocalDateTime(session.tokenExpiresAt);
-    console.log(`[SERVICE] verifyToken -> Gyorsítótár lejárata: ${session.tokenExpiresAt}, Aktuális idő: ${getLocalDateTime(now)}`);
+    verboseLog(`[SERVICE] verifyToken -> Gyorsítótár lejárata: ${session.tokenExpiresAt}, Aktuális idő: ${getLocalDateTime(now)}`);
     if (expiresDate && expiresDate <= now) {
-      console.log(`[SERVICE] verifyToken -> A memóriában lévő token LEJÁRT! Törlés a memóriából.`);
+      verboseLog(`[SERVICE] verifyToken -> A memóriában lévő token LEJÁRT! Törlés a memóriából.`);
       activeTokens.delete(token);
       return null; // A token lejárt
     }
-    console.log(`[SERVICE] verifyToken -> Memóriában lévő token ÉRVÉNYES! Azonosító: ID=${session.id}, Email="${session.email}", isAdmin=${session.isAdmin}`);
+    verboseLog(`[SERVICE] verifyToken -> Memóriában lévő token ÉRVÉNYES! Azonosító: ID=${session.id}, Email="${session.email}", isAdmin=${session.isAdmin}`);
     return session;
   }
 
   // 2. Ha memóriában nem található (pl. szerver újraindult), ellenőrizzük az adatbázisban
-  console.log(`[SERVICE] verifyToken -> [2. LÉPÉS] Token nincs a memóriában, keresés az adatbázisban...`);
+  verboseLog(`[SERVICE] verifyToken -> [2. LÉPÉS] Token nincs a memóriában, keresés az adatbázisban...`);
   let account = await userRepository.findByToken(token);
   let isAdmin = false;
 
@@ -196,20 +197,20 @@ export async function verifyToken(token) {
   }
 
   if (!account || account.deleted) {
-    console.log(`[SERVICE] verifyToken -> Az adatbázisban SEM található aktív felhasználó vagy admin ezzel a tokennel: "${token}"`);
+    verboseLog(`[SERVICE] verifyToken -> Az adatbázisban SEM található aktív felhasználó vagy admin ezzel a tokennel: "${token}"`);
     return null;
   }
 
   // Megvizsgáljuk, hogy lejárt-e a token a helyi időzóna alapján
-  console.log(`[SERVICE] verifyToken -> Rekord megtalálva a DB-ben: ID=${account.id}, Email="${account.email}", isAdmin=${isAdmin}, Lejárat: ${account.tokenExpiresAt}`);
+  verboseLog(`[SERVICE] verifyToken -> Rekord megtalálva a DB-ben: ID=${account.id}, Email="${account.email}", isAdmin=${isAdmin}, Lejárat: ${account.tokenExpiresAt}`);
   const userExpiresDate = parseLocalDateTime(account.tokenExpiresAt);
-  console.log(`[SERVICE] verifyToken -> DB lejárati idő: ${account.tokenExpiresAt}, Aktuális idő: ${getLocalDateTime(now)}`);
+  verboseLog(`[SERVICE] verifyToken -> DB lejárati idő: ${account.tokenExpiresAt}, Aktuális idő: ${getLocalDateTime(now)}`);
   if (userExpiresDate && userExpiresDate <= now) {
-    console.log(`[SERVICE] verifyToken -> Az adatbázisban tárolt token LEJÁRT!`);
+    verboseLog(`[SERVICE] verifyToken -> Az adatbázisban tárolt token LEJÁRT!`);
     return null; // A token lejárt
   }
 
-  console.log(`[SERVICE] verifyToken -> Az adatbázisban lévő token ÉRVÉNYES! Visszatöltés az in-memory memóriatárba.`);
+  verboseLog(`[SERVICE] verifyToken -> Az adatbázisban lévő token ÉRVÉNYES! Visszatöltés az in-memory memóriatárba.`);
   const session = {
     id: account.id,
     username: account.username || null,
@@ -229,20 +230,20 @@ export async function verifyToken(token) {
  */
 export async function createUser(userData) {
   const { firstName, lastName, email, birthYear, password, isAdmin, admin } = userData;
-  console.log(`[SERVICE] createUser -> Új felhasználó létrehozása indul: email="${email}", név="${firstName} ${lastName}", birthYear=${birthYear}`);
+  verboseLog(`[SERVICE] createUser -> Új felhasználó létrehozása indul: email="${email}", név="${firstName} ${lastName}", birthYear=${birthYear}`);
 
   if (!firstName || !lastName || !email || !birthYear) {
-    console.log(`[SERVICE] createUser -> HIBA: Hiányzó kötelező mezők!`);
+    verboseLog(`[SERVICE] createUser -> HIBA: Hiányzó kötelező mezők!`);
     const error = new Error('A firstName, lastName, email és birthYear megadása kötelező.');
     error.statusCode = 400;
     throw error;
   }
 
   // Ellenőrizzük, hogy létezik-e már felhasználó ezzel az email címmel
-  console.log(`[SERVICE] createUser -> userRepository.findByEmail hívása email="${email}" címre...`);
+  verboseLog(`[SERVICE] createUser -> userRepository.findByEmail hívása email="${email}" címre...`);
   const existingUser = await userRepository.findByEmail(email);
   if (existingUser) {
-    console.log(`[SERVICE] createUser -> HIBA: Ezzel az email címmel már létezik felhasználó (ID=${existingUser.id})!`);
+    verboseLog(`[SERVICE] createUser -> HIBA: Ezzel az email címmel már létezik felhasználó (ID=${existingUser.id})!`);
     const error = new Error('Ezzel az email címmel már létezik felhasználó.');
     error.statusCode = 409;
     throw error;
@@ -255,7 +256,7 @@ export async function createUser(userData) {
   // Admin jogosultság beállítása (ha nincs megadva, alapértelmezetten false)
   const userIsAdmin = isAdmin !== undefined ? Boolean(isAdmin) : (admin !== undefined ? Boolean(admin) : false);
 
-  console.log(`[SERVICE] createUser -> userRepository.create hívása...`);
+  verboseLog(`[SERVICE] createUser -> userRepository.create hívása...`);
   const createdUser = await userRepository.create({
     firstName,
     lastName,
@@ -265,7 +266,7 @@ export async function createUser(userData) {
     isAdmin: userIsAdmin,
   });
 
-  console.log(`[SERVICE] createUser -> SIKERES létrehozás! Új felhasználó ID=${createdUser.id}, Email="${createdUser.email}"`);
+  verboseLog(`[SERVICE] createUser -> SIKERES létrehozás! Új felhasználó ID=${createdUser.id}, Email="${createdUser.email}"`);
   return createdUser;
 }
 
@@ -306,7 +307,7 @@ export async function deleteUser(id) {
  */
 export async function getUserPagesCount(search = '') {
   const searchTerm = String(search || '').trim();
-  console.log(`[SERVICE] getUserPagesCount -> Oldalszám és darabszám lekérése: search="${searchTerm}"`);
+  verboseLog(`[SERVICE] getUserPagesCount -> Oldalszám és darabszám lekérése: search="${searchTerm}"`);
   const totalUsers = await userRepository.countBySearch(searchTerm);
   const pageSize = 10;
   const totalPages = Math.ceil(totalUsers / pageSize);
@@ -329,7 +330,7 @@ export async function getUsersByPage(search = '', page = 1, pageSize = 10) {
   const pageNum = Math.max(1, parseInt(page, 10) || 1);
   const limit = Math.max(1, parseInt(pageSize, 10) || 10);
 
-  console.log(`[SERVICE] getUsersByPage -> Oldal lekérése: search="${searchTerm}", page=${pageNum}, pageSize=${limit}`);
+  verboseLog(`[SERVICE] getUsersByPage -> Oldal lekérése: search="${searchTerm}", page=${pageNum}, pageSize=${limit}`);
   const users = await userRepository.findBySearchAndPage(searchTerm, pageNum, limit);
 
   // Kizárólag a teljes nevet adjuk vissza tömbként

@@ -1,10 +1,11 @@
 import { Sequelize } from 'sequelize';
+import { isVerbose } from './utils/logger.js';
 
 // SQLite adatbázis kapcsolat inicializálása
 export const sequelize = new Sequelize({
   dialect: 'sqlite',
   storage: './database.sqlite', // Az adatbázis fájl helye
-  logging: false,               // Állítsd console.log-ra, ha látni szeretnéd az SQL lekérdezéseket
+  logging: isVerbose ? console.log : false, // Verbose módban az SQL lekérdezések is naplózásra kerülnek
 });
 
 // Kapcsolat ellenőrzése és táblák szinkronizálása

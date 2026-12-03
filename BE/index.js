@@ -6,6 +6,7 @@ import { checkEmptyTable as checkEmptyTasksTable } from './z_dummy_data/tasks_du
 import { checkEmptyTable as checkEmptyAdminsTable } from './z_dummy_data/admins_dummy.js';
 import * as userService from './service/userService.js';
 import apiRouter from './router/routerindex.js';
+import { isVerbose } from './utils/logger.js';
 
 const app = express();
 const PORT = process.env.PORT || 3000;
@@ -64,5 +65,5 @@ app.listen(PORT, async () => {
   await checkEmptyAdminsTable();
   await checkEmptyUsersTable();
   await checkEmptyTasksTable();
-  console.log(`Szerver elindult a http://localhost:${PORT} címen`);
+  console.log(`Szerver elindult a http://localhost:${PORT} címen${isVerbose ? ' (verbose mód)' : ''}`);
 });

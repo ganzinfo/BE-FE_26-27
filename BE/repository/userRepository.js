@@ -1,6 +1,7 @@
 import bcrypt from 'bcrypt';
 import { Op } from 'sequelize';
 import { User } from '../models/User.js';
+import { verboseLog } from '../utils/logger.js';
 
 /**
  * Nem törölt (aktív) felhasználók lekérdezése az adatbázisból.
@@ -24,9 +25,9 @@ export async function findById(id) {
  * Felhasználó keresése email cím alapján.
  */
 export async function findByEmail(email) {
-  console.log(`[REPOSITORY] findByEmail -> SQL: keresés email alapján: "${email}"`);
+  verboseLog(`[REPOSITORY] findByEmail -> SQL: keresés email alapján: "${email}"`);
   const user = await User.findOne({ where: { email } });
-  console.log(`[REPOSITORY] findByEmail -> Eredmény: ${user ? `Találat (ID=${user.id})` : 'Nincs találat (szabad email)'}`);
+  verboseLog(`[REPOSITORY] findByEmail -> Eredmény: ${user ? `Találat (ID=${user.id})` : 'Nincs találat (szabad email)'}`);
   return user;
 }
 
@@ -35,10 +36,10 @@ export async function findByEmail(email) {
  * A jelszó egyezést bcrypt segítségével vizsgálja.
  */
 export async function findByCredentials(email, password) {
-  console.log(`[REPOSITORY] findByCredentials -> SQL: keresés hitelesítő adatok alapján: "${email}" (deleted=false)`);
+  verboseLog(`[REPOSITORY] findByCredentials -> SQL: keresés hitelesítő adatok alapján: "${email}" (deleted=false)`);
   const user = await User.findOne({ where: { email, deleted: false } });
   if (!user) {
-    console.log(`[REPOSITORY] findByCredentials -> Nincs ilyen aktív felhasználó az adatbázisban`);
+    verboseLog(`[REPOSITORY] findByCredentials -> Nincs ilyen aktív felhasználó az adatbázisban`);
     return null;
   }
 
@@ -49,7 +50,7 @@ export async function findByCredentials(email, password) {
     isMatch = user.password === password;
   }
 
-  console.log(`[REPOSITORY] findByCredentials -> Jelszó ellenőrzés eredménye: ${isMatch ? 'SIKERES egyezés' : 'HIBÁS jelszó'}`);
+  verboseLog(`[REPOSITORY] findByCredentials -> Jelszó ellenőrzés eredménye: ${isMatch ? 'SIKERES egyezés' : 'HIBÁS jelszó'}`);
   return isMatch ? user : null;
 }
 
@@ -57,9 +58,9 @@ export async function findByCredentials(email, password) {
  * Új felhasználó létrehozása az adatbázisban.
  */
 export async function create(userData) {
-  console.log(`[REPOSITORY] create -> SQL: új User rekord beszúrása: email="${userData.email}"`);
+  verboseLog(`[REPOSITORY] create -> SQL: új User rekord beszúrása: email="${userData.email}"`);
   const created = await User.create(userData);
-  console.log(`[REPOSITORY] create -> Beszúrva! Új rekord ID=${created.id}`);
+  verboseLog(`[REPOSITORY] create -> Beszúrva! Új rekord ID=${created.id}`);
   return created;
 }
 
@@ -80,9 +81,9 @@ export async function softDelete(id) {
  * Felhasználó keresése az utolsó token alapján (csak aktív, nem törölt felhasználók).
  */
 export async function findByToken(token) {
-  console.log(`[REPOSITORY] findByToken -> SQL: SELECT * FROM Users WHERE token = "${token}" AND deleted = false`);
+  verboseLog(`[REPOSITORY] findByToken -> SQL: SELECT * FROM Users WHERE token = "${token}" AND deleted = false`);
   const user = await User.findOne({ where: { token, deleted: false } });
-  console.log(`[REPOSITORY] findByToken -> Eredmény: ${user ? `Találat! (ID=${user.id}, Email="${user.email}", tokenExpiresAt: ${user.tokenExpiresAt})` : 'NINCS találat az adatbázisban'}`);
+  verboseLog(`[REPOSITORY] findByToken -> Eredmény: ${user ? `Találat! (ID=${user.id}, Email="${user.email}", tokenExpiresAt: ${user.tokenExpiresAt})` : 'NINCS találat az adatbázisban'}`);
   return user;
 }
 
@@ -126,10 +127,10 @@ function buildSearchWhere(searchTerm = '') {
  * Felhasználók darabszámának lekérdezése keresési kifejezés alapján.
  */
 export async function countBySearch(searchTerm = '') {
-  console.log(`[REPOSITORY] countBySearch -> Keresés darabszámának lekérése: search="${searchTerm}"`);
+  verboseLog(`[REPOSITORY] countBySearch -> Keresés darabszámának lekérése: search="${searchTerm}"`);
   const where = buildSearchWhere(searchTerm);
   const count = await User.count({ where });
-  console.log(`[REPOSITORY] countBySearch -> Találatok száma: ${count}`);
+  verboseLog(`[REPOSITORY] countBySearch -> Találatok száma: ${count}`);
   return count;
 }
 
@@ -141,7 +142,7 @@ export async function findBySearchAndPage(searchTerm = '', page = 1, pageSize = 
   const limit = Math.max(1, parseInt(pageSize, 10) || 10);
   const offset = (pageNum - 1) * limit;
 
-  console.log(`[REPOSITORY] findBySearchAndPage -> Lapozott lekérés: search="${searchTerm}", page=${pageNum}, limit=${limit}, offset=${offset}`);
+  verboseLog(`[REPOSITORY] findBySearchAndPage -> Lapozott lekérés: search="${searchTerm}", page=${pageNum}, limit=${limit}, offset=${offset}`);
   const where = buildSearchWhere(searchTerm);
 
   const users = await User.findAll({
@@ -152,7 +153,7 @@ export async function findBySearchAndPage(searchTerm = '', page = 1, pageSize = 
     offset,
   });
 
-  console.log(`[REPOSITORY] findBySearchAndPage -> Visszaadott felhasználók száma: ${users.length}`);
+  verboseLog(`[REPOSITORY] findBySearchAndPage -> Visszaadott felhasználók száma: ${users.length}`);
   return users;
 }
 

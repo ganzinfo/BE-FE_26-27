@@ -1,4 +1,5 @@
 import * as userService from '../service/userService.js';
+import { verboseLog } from '../utils/logger.js';
 
 /**
  * Felhasználó bejelentkeztetése.
@@ -9,14 +10,14 @@ export async function login(req, res) {
   try {
     const { email, username, login, identifier, password, expirationMinutes } = req.body;
     const loginIdentifier = username || email || login || identifier;
-    console.log(`[CONTROLLER] login -> Bejelentkezési kísérlet érkezett (azonosító: "${loginIdentifier}")`);
+    verboseLog(`[CONTROLLER] login -> Bejelentkezési kísérlet érkezett (azonosító: "${loginIdentifier}")`);
     const result = await userService.login(loginIdentifier, password, expirationMinutes);
-    console.log(`[CONTROLLER] login -> Sikeres bejelentkezés! Token kiállítva: "${result.token}" (isAdmin: ${result.isAdmin})`);
+    verboseLog(`[CONTROLLER] login -> Sikeres bejelentkezés! Token kiállítva: "${result.token}" (isAdmin: ${result.isAdmin})`);
     res.json(result);
   } catch (error) {
     const status = error.statusCode || 500;
     const message = error.statusCode ? error.message : 'Hiba történt a bejelentkezés során.';
-    console.log(`[CONTROLLER] login -> Hiba a bejelentkezés során: ${message} (Státusz: ${status})`);
+    verboseLog(`[CONTROLLER] login -> Hiba a bejelentkezés során: ${message} (Státusz: ${status})`);
     res.status(status).json({ error: message });
   }
 }
@@ -42,17 +43,17 @@ export async function authenticateToken(req, res, next) {
     ? authHeader.slice(7)
     : authHeader || req.headers['token'] || req.query.token;
 
-  console.log(`[CONTROLLER] authenticateToken -> Kérés autentikálása indul`);
-  console.log(`[CONTROLLER] authenticateToken -> Beérkezett Authorization fejléc: "${authHeader || '(nincs)'}"`);
-  console.log(`[CONTROLLER] authenticateToken -> Kinyert token: "${token || '(nincs)'}"`);
+  verboseLog(`[CONTROLLER] authenticateToken -> Kérés autentikálása indul`);
+  verboseLog(`[CONTROLLER] authenticateToken -> Beérkezett Authorization fejléc: "${authHeader || '(nincs)'}"`);
+  verboseLog(`[CONTROLLER] authenticateToken -> Kinyert token: "${token || '(nincs)'}"`);
 
   const user = await userService.verifyToken(token);
   if (!user) {
-    console.log(`[CONTROLLER] authenticateToken -> SIKERTELEN autentikáció! Token érvénytelen vagy lejárt -> 401 Hiba küldése`);
+    verboseLog(`[CONTROLLER] authenticateToken -> SIKERTELEN autentikáció! Token érvénytelen vagy lejárt -> 401 Hiba küldése`);
     return res.status(401).json({ error: 'Hozzáférés megtagadva! Érvénytelen vagy lejárt token.' });
   }
 
-  console.log(`[CONTROLLER] authenticateToken -> SIKERES autentikáció! Felhasználó: ID=${user.id}, Email="${user.email}", isAdmin=${user.isAdmin}`);
+  verboseLog(`[CONTROLLER] authenticateToken -> SIKERES autentikáció! Felhasználó: ID=${user.id}, Email="${user.email}", isAdmin=${user.isAdmin}`);
   req.user = user;
   next();
 }
@@ -66,20 +67,20 @@ export async function authenticateAdmin(req, res, next) {
     ? authHeader.slice(7)
     : authHeader || req.headers['token'] || req.query.token;
 
-  console.log(`[CONTROLLER] authenticateAdmin -> Admin jogosultság ellenőrzése indul (token: "${token || '(nincs)'}")`);
+  verboseLog(`[CONTROLLER] authenticateAdmin -> Admin jogosultság ellenőrzése indul (token: "${token || '(nincs)'}")`);
 
   const user = await userService.verifyToken(token);
   if (!user) {
-    console.log(`[CONTROLLER] authenticateAdmin -> SIKERTELEN autentikáció! Token érvénytelen vagy lejárt -> 401 Hiba küldése`);
+    verboseLog(`[CONTROLLER] authenticateAdmin -> SIKERTELEN autentikáció! Token érvénytelen vagy lejárt -> 401 Hiba küldése`);
     return res.status(401).json({ error: 'Hozzáférés megtagadva! Érvénytelen vagy lejárt token.' });
   }
 
   if (!user.isAdmin) {
-    console.log(`[CONTROLLER] authenticateAdmin -> SIKERTELEN: Felhasználó (ID=${user.id}, Email="${user.email}") NEM admin -> 403 Hiba küldése`);
+    verboseLog(`[CONTROLLER] authenticateAdmin -> SIKERTELEN: Felhasználó (ID=${user.id}, Email="${user.email}") NEM admin -> 403 Hiba küldése`);
     return res.status(403).json({ error: 'Hozzáférés megtagadva! Ehhez a művelethez adminisztrátori jogosultság szükséges.' });
   }
 
-  console.log(`[CONTROLLER] authenticateAdmin -> SIKERES admin autentikáció! Felhasználó: ID=${user.id}, Email="${user.email}"`);
+  verboseLog(`[CONTROLLER] authenticateAdmin -> SIKERES admin autentikáció! Felhasználó: ID=${user.id}, Email="${user.email}"`);
   req.user = user;
   next();
 }
@@ -90,15 +91,15 @@ export async function authenticateAdmin(req, res, next) {
  */
 export async function createUser(req, res) {
   try {
-    console.log(`[CONTROLLER] createUser -> Új felhasználó létrehozása kérés feldolgozása`);
-    console.log(`[CONTROLLER] createUser -> Request body:`, JSON.stringify(req.body));
+    verboseLog(`[CONTROLLER] createUser -> Új felhasználó létrehozása kérés feldolgozása`);
+    verboseLog(`[CONTROLLER] createUser -> Request body:`, JSON.stringify(req.body));
     const newUser = await userService.createUser(req.body);
-    console.log(`[CONTROLLER] createUser -> SIKERES létrehozás! Új felhasználó ID=${newUser.id}, Email="${newUser.email}" -> 201 Válasz`);
+    verboseLog(`[CONTROLLER] createUser -> SIKERES létrehozás! Új felhasználó ID=${newUser.id}, Email="${newUser.email}" -> 201 Válasz`);
     res.status(201).json(newUser);
   } catch (error) {
     const status = error.statusCode || 500;
     const message = error.statusCode ? error.message : 'Nem sikerült létrehozni a felhasználót.';
-    console.log(`[CONTROLLER] createUser -> Hiba történt: ${message} (Státusz: ${status})`);
+    verboseLog(`[CONTROLLER] createUser -> Hiba történt: ${message} (Státusz: ${status})`);
     res.status(status).json({ error: message });
   }
 }
@@ -124,13 +125,13 @@ export async function deleteUser(req, res) {
 export async function getUserPagesCount(req, res) {
   try {
     const search = req.query.search || req.query.q || '';
-    console.log(`[CONTROLLER] getUserPagesCount -> Kérés érkezett: search="${search}"`);
+    verboseLog(`[CONTROLLER] getUserPagesCount -> Kérés érkezett: search="${search}"`);
     const result = await userService.getUserPagesCount(search);
     res.json(result);
   } catch (error) {
     const status = error.statusCode || 500;
     const message = error.statusCode ? error.message : 'Nem sikerült lekérdezni az oldalak számát.';
-    console.log(`[CONTROLLER] getUserPagesCount -> Hiba történt: ${message} (Státusz: ${status})`);
+    verboseLog(`[CONTROLLER] getUserPagesCount -> Hiba történt: ${message} (Státusz: ${status})`);
     res.status(status).json({ error: message });
   }
 }
@@ -143,13 +144,13 @@ export async function getUsersByPage(req, res) {
     const search = req.query.search || req.query.q || '';
     const page = req.query.page || req.params.page || 1;
     const pageSize = req.query.pageSize || req.query.limit || 10;
-    console.log(`[CONTROLLER] getUsersByPage -> Kérés érkezett: search="${search}", page=${page}`);
+    verboseLog(`[CONTROLLER] getUsersByPage -> Kérés érkezett: search="${search}", page=${page}`);
     const names = await userService.getUsersByPage(search, page, pageSize);
     res.json(names);
   } catch (error) {
     const status = error.statusCode || 500;
     const message = error.statusCode ? error.message : 'Nem sikerült lekérdezni a felhasználók oldalát.';
-    console.log(`[CONTROLLER] getUsersByPage -> Hiba történt: ${message} (Státusz: ${status})`);
+    verboseLog(`[CONTROLLER] getUsersByPage -> Hiba történt: ${message} (Státusz: ${status})`);
     res.status(status).json({ error: message });
   }
 }
