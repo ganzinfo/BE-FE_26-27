@@ -129,9 +129,13 @@ export async function login(identifier, password, expirationMinutes = TOKEN_EXPI
   verboseLog(`[SERVICE] login -> Új token elmentve az adatbázisba (${isAdmin ? 'Admin' : 'User'}): "${token}", lejár: ${tokenExpiresAt} (${validityMinutes} perc)`);
 
   // In-memory gyorsítótár frissítése
+  const fullName = `${account.lastName || ''} ${account.firstName || ''}`.trim() || account.username || account.email;
   activeTokens.set(token, {
     id: account.id,
     username: account.username || null,
+    firstName: account.firstName || null,
+    lastName: account.lastName || null,
+    fullName,
     email: account.email,
     isAdmin,
     role: isAdmin ? 'admin' : 'user',
@@ -145,6 +149,9 @@ export async function login(identifier, password, expirationMinutes = TOKEN_EXPI
     isAdmin,
     role: isAdmin ? 'admin' : 'user',
     username: account.username || undefined,
+    firstName: account.firstName || undefined,
+    lastName: account.lastName || undefined,
+    fullName,
     email: account.email,
     expiresInMinutes: validityMinutes,
     tokenExpiresAt,
@@ -214,6 +221,9 @@ export async function verifyToken(token) {
   const session = {
     id: account.id,
     username: account.username || null,
+    firstName: account.firstName || null,
+    lastName: account.lastName || null,
+    fullName: `${account.lastName || ''} ${account.firstName || ''}`.trim() || account.username || account.email,
     email: account.email,
     isAdmin,
     role: isAdmin ? 'admin' : 'user',
