@@ -1,0 +1,112 @@
+Nézzük meg részletesen, sorról sorra a TestLoginButtons.vue fájlt, majd vegyük külön nagyító alá az eseménykezelést!
+
+1. A fájl felépítése röviden
+
+Minden .vue komponens (ún. Single-File Component) általában két részből áll:
+
+<script setup> (1–18. sor): a JavaScript kód (logika, függvények, események).
+<template> (20–29. sor): a HTML felület, amit a böngésző kirajzol.
+2. Sorról sorra magyarázat (TestLoginButtons.vue)
+<script setup> rész
+
+1. sor: <script setup>
+Ez a Vue 3 modern szintaxisa. A setup kulcsszó miatt minden változó és függvény, amit itt létrehozunk (pl. fillAdmin, fillUser), automatikusan elérhetővé válik lent a <template> részben — nem kell külön return-nel visszaadni őket.
+
+2. sor: // Szülő komponensnek ...
+Egyszerű JavaScript megjegyzés, a működést nem befolyásolja.
+
+3. sor: const emit = defineEmits(['fill-credentials']);
+Itt bejelentjük a Vue-nak, hogy ez a komponens képes lesz egy 'fill-credentials' nevű saját eseményt küldeni felfelé, a szülő komponensének (LoginForm.vue).
+
+A defineEmits egy beépített Vue fordítói makró, ezért nem kell külön import-álni <script setup>-ban.
+Visszaad egy emit nevű függvényt, amivel később bármikor „elsüthetjük” ezt az eseményt.
+
+5–10. sor:
+
+js
+function fillAdmin() {
+  emit('fill-credentials', {
+    identifier: 'admin1',
+    password: 'password123',
+  });
+}
+Létrehozunk egy függvényt, ami az Admin tesztgomb kattintásakor fog lefutni.
+Meghívja az emit(...) függvényt két paraméterrel:
+'fill-credentials' → az esemény neve (pontosan egyeznie kell a 3. sorban megadottal!).
+{ identifier: 'admin1', password: 'password123' } → az adatcsomag (payload), amit az eseménnyel együtt elküldünk a szülőnek.
+
+12–17. sor: function fillUser() { ... }
+Ugyanazt csinálja, mint a fillAdmin(), csak a sima felhasználó (daniel.toth@example.com, password123) adatait küldi el ugyanazon a 'fill-credentials' eseményen keresztül.
+
+18. sor: </script> — lezárja a JS blokkot.
+
+<template> rész
+
+20. sor: <template> — megnyitja a HTML sablont.
+
+21. sor: <div class="test-buttons">
+Egy konténer a két gombnak. A style.css-ben kapott display: flex; gap: 8px;, ezért kerül a két gomb egymás mellé, kis hézaggal.
+
+22–24. sor:
+
+html
+<button type="button" class="test-btn" @click="fillAdmin">
+  Admin teszt
+</button>
+type="button": Nagyon fontos! Ez a komponens a LoginForm.vue <form>-ján belül van. HTML-ben a <button> alapértelmezett típusa submit! Ha nem írnánk oda, hogy type="button", akkor a tesztgombra kattintva rögtön el is küldené az űrlapot, ahelyett hogy csak kitöltené.
+class="test-btn": A kis másodlagos gomb CSS osztálya (style.css).
+@click="fillAdmin": Ha a felhasználó rákattint erre a gombra, fusson le a fillAdmin függvény. (A @click a v-on:click rövidítése.)
+
+25–27. sor: A második gomb (User teszt), kattintásra a fillUser függvényt hívja meg.
+
+28–29. sor: </div> és </template> lezárása.
+
+3. Nagyító alatt: Hogyan működnek itt az események?
+
+Vue-ban van egy alapvető szabály a komponensek közötti kommunikációra:
+
+Adatok lefelé (props), események felfelé (emit).
+
+A gyerek komponens (TestLoginButtons.vue) nem nyúlhat bele közvetlenül a szülő (LoginForm.vue) változóiba (identifier, password). Ehelyett üzen egy eseménnyel felfelé, a szülő pedig eldönti, mit kezd vele.
+
+Kétféle esemény van ebben a folyamatban:
+Böngésző (DOM) esemény (@click):
+Ez egy valódi HTML kattintás esemény egy <button> elemen belül a TestLoginButtons.vue-ban.
+Saját Vue komponens-esemény (@fill-credentials):
+Ez egy általunk kitalált esemény, amivel a TestLoginButtons komponens szól a LoginForm komponensnek.
+Mi történik pontosan, amikor rákattintasz az Admin teszt gombra? (Lépésről lépésre)
+
+Kattintás a gombon (TestLoginButtons.vue):
+A @click="fillAdmin" észleli a kattintást, és elindítja a fillAdmin() függvényt.
+
+Esemény kisugárzása felfelé (TestLoginButtons.vue):
+Lefut az emit('fill-credentials', { identifier: 'admin1', password: 'password123' }).
+Képzeld el úgy, mintha a gyerek komponens bekiabálna a szülőjének:
+„Hé, megtörtént a fill-credentials! Itt van hozzá ez az objektum: { identifier: 'admin1', password: 'password123' }!”
+
+A szülő elkapja az eseményt (LoginForm.vue):
+
+html
+<TestLoginButtons v-if="isTestMode" @fill-credentials="fillTestCredentials" />
+
+A @fill-credentials="fillTestCredentials" azt jelenti:
+„Ha a gyerek komponens 'fill-credentials' eseményt küld, hívd meg a fillTestCredentials függvényemet!”
+
+A szülő megkapja az adatcsomagot (LoginForm.vue):
+
+js
+function fillTestCredentials(credentials) {
+  identifier.value = credentials.identifier;
+  password.value = credentials.password;
+  errorMessage.value = '';
+}
+
+Figyeld meg, hogy a template-ben @fill-credentials="fillTestCredentials" van írva (zárójelek nélkül!). Emiatt a Vue automatikusan átadja az emit 2. paraméterét (az objektumot) a fillTestCredentials függvény első paraméterének (credentials).
+
+Képernyő frissülése (LoginForm.vue):
+Mivel az identifier és a password reaktív ref() változók, és v-model-lel hozzá vannak kötve a két <input> mezőhöz, amint a .value értékük megváltozik, a böngészőben azonnal megjelenik a két mezőben az admin1 és a password123.
+
+Három apró szabály, amire érdemes figyelni a jövőben:
+Pontos névegyezés: A 'fill-credentials' névnek pontosan egyeznie kell mindhárom helyen: defineEmits(['fill-credentials']), emit('fill-credentials', ...), és a szülőben @fill-credentials="...".
+Saját esemény neve: Vue-ban konvenció szerint az eseményneveket kötőjellel, kisbetűvel (kebab-case) írjuk: fill-credentials, login-success.
+Zárójel nélküli átadás: Ha @fill-credentials="fillTestCredentials" formában adod meg a kezelőt, az átküldött adat automatikusan bejön paraméterként. Ha mégis kézzel akarnád átvenni (pl. egy másik paramétert is hozzátéve), akkor a $event kulcsszó jelenti a gyerekből küldött adatot: @fill-credentials="fillTestCredentials($event)".
