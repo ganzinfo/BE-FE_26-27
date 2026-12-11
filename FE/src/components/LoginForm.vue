@@ -1,5 +1,6 @@
 <script setup>
 import { ref } from 'vue';
+import { loginUser } from '../api/authApi.js';
 import TestLoginButtons from './TestLoginButtons.vue';
 
 // Szülő komponensnek (App.vue) küldhető esemény sikeres belépéskor
@@ -27,29 +28,12 @@ async function handleSubmit() {
   isLoading.value = true;
 
   try {
-    // HTTP POST kérés küldése a backend /api/login végpontjára (Vite proxy továbbítja)
-    const response = await fetch('/api/login', {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-      },
-      body: JSON.stringify({
-        identifier: identifier.value,
-        password: password.value,
-      }),
-    });
-
-    const data = await response.json();
-
-    if (!response.ok) {
-      errorMessage.value = data.error || 'Sikertelen bejelentkezés.';
-      return;
-    }
-
+    // A konkrét HTTP kérés már az src/api/authApi.js modulban történik
+    const data = await loginUser(identifier.value, password.value);
     // Sikeres válasz esetén átadjuk a felhasználó adatait az App.vue-nak
     emit('login-success', data);
   } catch (error) {
-    errorMessage.value = 'Nem sikerült csatlakozni a szerverhez.';
+    errorMessage.value = error.message || 'Sikertelen bejelentkezés.';
   } finally {
     isLoading.value = false;
   }
